@@ -1,0 +1,63 @@
+import requests
+from Api import API_KEY
+import db
+
+def handle_weather(match):
+    city = match.group(1)
+    return _get_weather(city)
+
+
+def handle_greetings(match):
+    name = db.get_user(0)
+    if name:
+        return f"Приветствую {name}"
+    else:
+        return "Здарова!"
+
+
+
+def handle_farewell(match):
+    name = db.get_user(0)
+    if name:
+        return f"Прощай {name}"
+    else:
+        return "ББ"
+
+def handle_addition(match):
+    a = float(match.group(1))
+    b = float(match.group(2))
+    return f"Результат: {a+b}"
+
+def _get_weather(city):
+    url = "https://api.openweathermap.org/data/2.5/weather"
+    params = {
+        "q": city,
+        "appid": API_KEY,
+        "units": "metric",
+        "lang": "ru"
+    }
+
+    response = requests.get(url, params)
+    print(response)
+
+    try:
+        response = requests.get(url, params)
+        response.raise_for_status()
+    except requests.RequestException:
+        return "Ошибка соединения"
+
+    if response.status_code != 200:
+        return "Не удалось получить данные о погоде"
+
+    data = response.json()
+
+    temp = data["main"]["temp"]
+    description = data["weather"][0]["description"]
+    wind = data["wind"]["speed"]
+
+    return f"Погода в городе {city}:\nТемпература: {temp}°C\nОписание: {description}\nСкорость ветра: {wind} м/с"
+
+def handle_remember_me(match):
+    name = match.group(1)
+    db.save_user(0, name)
+    return f"Я запомнил тебя, {name}"
