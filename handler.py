@@ -1,6 +1,30 @@
 import requests
 from Api import API_KEY
 import db
+import spacy
+import patterns
+
+nlp = spacy.load("ru_core_news_sm")
+
+
+def handle_message(text):
+    doc = nlp(text)
+    city = None
+
+    for ent in doc.ents:
+        if ent.label_ in ["GPE", "LOC"]:
+            city = ent[0].lemma_
+
+    if any(token.lemma_ == "погода" for token in doc) and city:
+        return _get_weather(city)
+
+    for pattern, hand in patterns.patterns:
+        match = pattern.search(text)
+        if match:
+            return hand(match)
+
+    return "В душе не чаю"
+
 
 def handle_weather(match):
     city = match.group(1)
@@ -15,7 +39,6 @@ def handle_greetings(match):
         return "Здарова!"
 
 
-
 def handle_farewell(match):
     name = db.get_user(0)
     if name:
@@ -23,10 +46,12 @@ def handle_farewell(match):
     else:
         return "ББ"
 
+
 def handle_addition(match):
     a = float(match.group(1))
     b = float(match.group(2))
-    return f"Результат: {a+b}"
+    return f"Результат: {a + b}"
+
 
 def _get_weather(city):
     url = "https://api.openweathermap.org/data/2.5/weather"
@@ -56,6 +81,7 @@ def _get_weather(city):
     wind = data["wind"]["speed"]
 
     return f"Погода в городе {city}:\nТемпература: {temp}°C\nОписание: {description}\nСкорость ветра: {wind} м/с"
+
 
 def handle_remember_me(match):
     name = match.group(1)

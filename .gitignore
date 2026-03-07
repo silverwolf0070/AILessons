@@ -2,3 +2,4 @@ API_KEY.txt
 bot.db
 .venv
 .idea
+__pycache__

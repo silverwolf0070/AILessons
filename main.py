@@ -1,4 +1,5 @@
 import patterns
+import handler
 from log import log_message
 import db
 
@@ -12,12 +13,7 @@ class ChatBot:
         self.patterns = patterns.patterns
 
     def process(self, message):
-        for pattern, hand in self.patterns:
-            match = pattern.search(message)
-            if match:
-                return  hand(match)
-
-        return "В душе не чаю"
+        return handler.handle_message(message)
 
 
 
