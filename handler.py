@@ -1,4 +1,6 @@
 import requests
+from datetime import datetime
+
 from Api import API_KEY
 import db
 import spacy
@@ -7,28 +9,28 @@ import patterns
 nlp = spacy.load("ru_core_news_sm")
 
 
-def handle_message(text):
-    doc = nlp(text)
-    city = None
+# def handle_message(text):
+#     doc = nlp(text)
+#     city = None
+#
+#     for ent in doc.ents:
+#         if ent.label_ in ["GPE", "LOC"]:
+#             city = ent[0].lemma_
+#
+#     if any(token.lemma_ == "погода" for token in doc) and city:
+#         return _get_weather(city)
+#
+#     for pattern, hand in patterns.patterns:
+#         match = pattern.search(text)
+#         if match:
+#             return hand(match)
 
-    for ent in doc.ents:
-        if ent.label_ in ["GPE", "LOC"]:
-            city = ent[0].lemma_
-
-    if any(token.lemma_ == "погода" for token in doc) and city:
-        return _get_weather(city)
-
-    for pattern, hand in patterns.patterns:
-        match = pattern.search(text)
-        if match:
-            return hand(match)
-
-    return "В душе не чаю"
+    # return "В душе не чаю"
 
 
-def handle_weather(match):
-    city = match.group(1)
-    return _get_weather(city)
+# def handle_weather(match):
+#     city = match.group(1)
+#     return _get_weather(city)
 
 
 def handle_greetings(match):
@@ -53,8 +55,8 @@ def handle_addition(match):
     return f"Результат: {a + b}"
 
 
-def _get_weather(city):
-    url = "https://api.openweathermap.org/data/2.5/weather"
+def get_weather(city, date):
+    url = "https://api.openweathermap.org/data/2.5/forecast"
     params = {
         "q": city,
         "appid": API_KEY,
@@ -75,12 +77,24 @@ def _get_weather(city):
         return "Не удалось получить данные о погоде"
 
     data = response.json()
+    target_date = date.date()
 
-    temp = data["main"]["temp"]
-    description = data["weather"][0]["description"]
-    wind = data["wind"]["speed"]
+    for item in data["list"]:
+        forecast_time = datetime.strptime(item["dt_txt"], "%Y-%m-%d %H:%M:%S")
 
-    return f"Погода в городе {city}:\nТемпература: {temp}°C\nОписание: {description}\nСкорость ветра: {wind} м/с"
+        if forecast_time.date() == target_date:
+            temp = item["main"]["temp"]
+            description = item["weather"][0]["description"]
+            wind = item["wind"]["speed"]
+
+            return (
+                f"Погода в городе {city} на {date}:\n"
+                f"Температура: {temp}°C\n"
+                f"Описание: {description}\n"
+                f"Скорость ветра: {wind} м/с"
+            )
+
+    return "Нет прогноза на эту дату (доступно только 5 дней)"
 
 
 def handle_remember_me(match):
