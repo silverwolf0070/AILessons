@@ -97,7 +97,6 @@ def get_weather(city, date):
     return "Нет прогноза на эту дату (доступно только 5 дней)"
 
 
-def handle_remember_me(match):
-    name = match.group(1)
+def handle_remember_me(name):
     db.save_user(0, name)
     return f"Я запомнил тебя, {name}"
