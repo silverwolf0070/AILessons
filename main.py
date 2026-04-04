@@ -8,8 +8,27 @@ import dateparser
 import joblib
 from sklearn.base import BaseEstimator, TransformerMixin
 from TextPreprocessor import TextPreprocessor
+import torch
+from transformers import  AutoTokenizer, AutoModelForSequenceClassification
+
+
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+print(f"Используется {device}")
+
+MODEL_PATH = "intent_model"
+tokenizers = AutoTokenizer.from_pretrained(MODEL_PATH)
+model = AutoModelForSequenceClassification.from_pretrained(MODEL_PATH)
+model.to(device)
+model.eval()
 
 nlp = spacy.load("ru_core_news_sm")
+
+label_map = {
+    0:"Greeting",
+    1:"Goodbye",
+    3:"SetName",
+    2:"WeatherQuery"
+}
 
 class State(Enum):
     START = 0
@@ -48,10 +67,23 @@ class ChatBot:
         self.patterns = patterns.patterns
 
     def predict(self, text):
-        probabilities = self.model.predict_proba([text])
-        confidence = max(probabilities[0])
-        intent = self.model.predict([text])[0]
-        return intent, confidence
+        inputs = tokenizers(text, return_tensors="pt", truncation=True)
+        inputs = {k:v.to(device) for k,v in inputs.items()}
+
+
+        with torch.no_grad():
+            outputs = model(**inputs)
+
+        logits = outputs.logits
+        predicted_class = torch.argmax(logits, dim=1).item()
+        probs = torch.softmax(logits, dim=1)
+        confidence = probs.max().item()
+        print(label_map[predicted_class], confidence)
+        return label_map[predicted_class]
+        # probabilities = self.model.predict_proba([text])
+        # confidence = max(probabilities[0])
+        # intent = self.model.predict([text])[0]
+        # return intent, confidence
 
     def FSM_work(self, message):
         doc = nlp(message)
@@ -98,10 +130,11 @@ class ChatBot:
         # return handler.handle_message(message)
         if self.state != State.START:
             return self.FSM_work(message)
-        intent, confidence = self.predict(message)
+        intent = self.predict(message)
+        # print(intent)
         # print(intent, confidence)
-        if confidence <= 0.32:
-            return "Я не совсем понял, что вы имели ввиду, попробуйте сказать по другому"
+        # if confidence <= 0.32:
+        #     return "Я не совсем понял, что вы имели ввиду, попробуйте сказать по другому"
 
         match intent:
             case "Greeting":
