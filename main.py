@@ -10,6 +10,7 @@ from sklearn.base import BaseEstimator, TransformerMixin
 from TextPreprocessor import TextPreprocessor
 import torch
 from transformers import  AutoTokenizer, AutoModelForSequenceClassification
+from datetime import  datetime
 
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -27,7 +28,11 @@ label_map = {
     0:"Greeting",
     1:"Goodbye",
     3:"SetName",
-    2:"WeatherQuery"
+    2:"WeatherQuery",
+    4:"GetTime",
+    5:"GetDate",
+    6:"BotInfo",
+    7:"SmallTalk"
 }
 
 class State(Enum):
@@ -80,10 +85,6 @@ class ChatBot:
         confidence = probs.max().item()
         print(label_map[predicted_class], confidence)
         return label_map[predicted_class]
-        # probabilities = self.model.predict_proba([text])
-        # confidence = max(probabilities[0])
-        # intent = self.model.predict([text])[0]
-        # return intent, confidence
 
     def FSM_work(self, message):
         doc = nlp(message)
@@ -131,10 +132,6 @@ class ChatBot:
         if self.state != State.START:
             return self.FSM_work(message)
         intent = self.predict(message)
-        # print(intent)
-        # print(intent, confidence)
-        # if confidence <= 0.32:
-        #     return "Я не совсем понял, что вы имели ввиду, попробуйте сказать по другому"
 
         match intent:
             case "Greeting":
@@ -147,6 +144,16 @@ class ChatBot:
             case "WeatherQuery":
                 self.state = State.WAIT_CITY
                 return self.process(message)
+            case "GetTime":
+                return  f"Сейчас {datetime.now().strftime('%H:%M')}"
+            case "GetDate":
+                return datetime.now().strftime('%d.%m.%Y')
+            case "BotInfo":
+                return ("Оооо, я много чего умею, почти что как Джарвис из Железного-человека.\nСейчас я умею узнавать прогноз погоды на ближайшие дни, а так-же "
+                        "узнавать дату и время. Мой создатель обещает добавить еще несколько крутых функций в скором времени (возможно даже синтез речи).\n"
+                        "Следи за обновлениями!!!")
+            case "SmallTalk":
+                return "Неплохо, живу не тужу. Как астролог, гадаю на погоду"
 
 
 
