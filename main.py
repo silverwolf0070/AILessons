@@ -6,15 +6,18 @@ from enum import Enum
 import spacy
 import dateparser
 import joblib
-from sklearn.base import BaseEstimator, TransformerMixin
-from TextPreprocessor import TextPreprocessor
 import torch
 from transformers import  AutoTokenizer, AutoModelForSequenceClassification
 from datetime import  datetime
+from speaker import speak
+from type_writer import type_writer
+from speechRecon import Recogn
 
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 print(f"Используется {device}")
+
+
 
 MODEL_PATH = "intent_model"
 tokenizers = AutoTokenizer.from_pretrained(MODEL_PATH)
@@ -59,6 +62,10 @@ class State(Enum):
 #             for text in X
 #         ]
 
+#speaker module
+
+
+
 class ChatBot:
     def __init__(self):
         self.patterns = []
@@ -84,7 +91,7 @@ class ChatBot:
         probs = torch.softmax(logits, dim=1)
         confidence = probs.max().item()
         print(label_map[predicted_class], confidence)
-        return label_map[predicted_class]
+        return label_map[predicted_class], confidence
 
     def FSM_work(self, message):
         doc = nlp(message)
@@ -131,7 +138,10 @@ class ChatBot:
         # return handler.handle_message(message)
         if self.state != State.START:
             return self.FSM_work(message)
-        intent = self.predict(message)
+        intent, conf = self.predict(message)
+
+        if conf < 0.5:
+            return "Извините, я не понял ваш запрос"
 
         match intent:
             case "Greeting":
@@ -166,7 +176,12 @@ if __name__ == "__main__":
     chat = ChatBot()
     db.init_db()
     while True:
-        user_input = input("Вы: ")
+        user_input = Recogn()
+        if not user_input:
+            continue
+        print(fr"Вы: {user_input}")
         response = chat.process(user_input)
         log_message(user_input, response)
-        print("Бот: ", response)
+        print("Д.Ж.А.Р.В.И.С.: ", end="", flush= False) #Добрый Живой Автономный Роботизированный Всесторонний Искусственный Специалист
+        speak(response)
+        type_writer(response)
